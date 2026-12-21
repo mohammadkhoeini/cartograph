@@ -43,17 +43,7 @@ export default async function PreviewPage() {
         </div>
       </header>
       <main className="workspace preview-workspace">
-        <aside className="sidebar preview-sidebar" aria-label="File categories">
-          <h1 className="side-heading">FILE CATEGORIES</h1>
-          <ul className="category-list">
-            {categories.map((category, index) => <li className="category-item" key={category.extension}>
-              <span className={`category-swatch category-swatch-${index % 4}`} aria-hidden="true" />
-              <span className="category-name">{category.name}</span>
-              <span className="category-count">{category.count}</span>
-            </li>)}
-          </ul>
-        </aside>
-        <PreviewClient data={previewData} />
+        <PreviewClient data={previewData} categories={categories} />
       </main>
     </div>
   );
