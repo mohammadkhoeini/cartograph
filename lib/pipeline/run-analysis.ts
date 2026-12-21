@@ -162,10 +162,17 @@ export async function processPreparedRepositoryAnalysis(client: PipelineClient, 
     });
     await insertBatches(edgeRows, async (batch) => await client.from("edges").insert(batch), "dependency edges");
 
+    const routeRows = parsed.routes.flatMap((route) => {
+      const fileId = fileIds.get(route.file);
+      return fileId ? [{ organization_id: organizationId, project_id: prepared.projectId, file_id: fileId, method: route.method, path: route.path }] : [];
+    });
+    await insertBatches(routeRows, async (batch) => await client.from("routes").insert(batch), "routes");
+
     const coverage: Json = {
       files_found: parsed.filesFound,
       files_parsed: parsed.filesParsed,
       files_skipped: parsed.filesSkipped,
+      framework: parsed.framework,
       imports: parsed.imports.map((item) => ({ ...item })),
       skipped: parsed.skipped.map((item) => ({ ...item })),
     };

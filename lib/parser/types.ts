@@ -1,5 +1,5 @@
 export type ModuleKind = "esm" | "commonjs" | "script";
-export type ImportKind = "import" | "re-export" | "dynamic-import";
+export type ImportKind = "import" | "re-export" | "dynamic-import" | "require";
 export type ResolutionStatus = "resolved" | "outside" | "excluded" | "unresolved";
 
 export interface ParsedFile {
@@ -41,10 +41,15 @@ export interface ParseResult {
   edges: DependencyEdge[];
   imports: ImportCoverage[];
   skipped: SkippedFile[];
+  framework: "nextjs" | "nestjs" | "express" | "react" | null;
+  routes: ParsedRoute[];
 }
 
+export interface ParsedRoute { file: string; method: string; path: string }
+
 export interface FileClassificationAdapter {
-  classify(path: string): string | null;
+  classify(path: string, source?: import("typescript").SourceFile): string | null;
+  routes?(path: string, source: import("typescript").SourceFile): ParsedRoute[];
 }
 
 export const fallbackAdapter: FileClassificationAdapter = {

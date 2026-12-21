@@ -20,7 +20,7 @@ if (!directory) {
   console.log(`Files: ${result.filesFound} found, ${result.filesParsed} parsed, ${result.filesSkipped} skipped`);
   console.log(`Folders: ${new Set(result.files.map((file) => file.folder)).size}`);
   console.log(`Edges: ${result.edges.length}`);
-  for (const kind of ["import", "re-export", "dynamic-import"] as const) {
+  for (const kind of ["import", "re-export", "dynamic-import", "require"] as const) {
     const matches = result.imports.filter((item) => item.kind === kind);
     console.log(`${kind}: ${matches.length} found, ${matches.filter((item) => item.status === "resolved").length} resolved`);
   }
