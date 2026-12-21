@@ -3,7 +3,7 @@ import { auth } from "@clerk/nextjs/server";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ThemeControl } from "@/app/theme-control";
-import type { DependencyEdge, ImportCoverage, ImportKind, ModuleKind, ParseResult, ResolutionStatus, SkippedFile } from "@/lib/parser/types";
+import type { DependencyEdge, ImportCoverage, ImportKind, ModuleKind, ParseResult, ParsedRoute, ResolutionStatus, SkippedFile } from "@/lib/parser/types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/database.types";
 import { MapClient } from "@/app/map/map-client";
@@ -16,6 +16,7 @@ interface StoredCoverage {
   filesSkipped: number;
   imports: ImportCoverage[];
   skipped: SkippedFile[];
+  framework: "nextjs" | "nestjs" | "react" | null;
 }
 
 function record(value: unknown): Record<string, unknown> | null {
@@ -51,7 +52,8 @@ function parseCoverage(value: Json | null): StoredCoverage {
   const imports = coverage.imports.map(parseImport);
   const skipped = coverage.skipped.map(parseSkipped);
   if (imports.some((item) => item === null) || skipped.some((item) => item === null)) throw new Error("This analysis contains an invalid parser coverage record.");
-  return { filesFound: coverage.files_found, filesParsed: coverage.files_parsed, filesSkipped: coverage.files_skipped, imports: imports.filter((item): item is ImportCoverage => item !== null), skipped: skipped.filter((item): item is SkippedFile => item !== null) };
+  const framework = coverage.framework === "nextjs" || coverage.framework === "nestjs" || coverage.framework === "react" ? coverage.framework : null;
+  return { filesFound: coverage.files_found, filesParsed: coverage.files_parsed, filesSkipped: coverage.files_skipped, imports: imports.filter((item): item is ImportCoverage => item !== null), skipped: skipped.filter((item): item is SkippedFile => item !== null), framework };
 }
 
 function moduleKind(value: string): ModuleKind {
@@ -98,7 +100,16 @@ export default async function AnalysisMapPage({ params }: PageProps<"/analyses/[
     if (!from || !to) throw new Error("A stored dependency points to a file outside this analysis.");
     return { from, to };
   });
-  const data: ParseResult = { root: project.name, filesFound: coverage.filesFound, filesParsed: coverage.filesParsed, filesSkipped: coverage.filesSkipped, files, edges, imports: coverage.imports, skipped: coverage.skipped };
+  const { data: storedRoutes, error: routesError } = storedFiles.length === 0
+    ? { data: [], error: null }
+    : await supabase.from("routes").select("method, path, file_id").in("file_id", storedFiles.map((file) => file.id));
+  if (routesError) throw new Error(`Could not load extracted routes: ${routesError.message}`);
+  const routeFilePaths = new Map(storedFiles.map((file) => [file.id, file.path]));
+  const routes: ParsedRoute[] = storedRoutes.flatMap((route) => {
+    const file = routeFilePaths.get(route.file_id);
+    return file ? [{ file, method: route.method, path: route.path }] : [];
+  });
+  const data: ParseResult = { root: project.name, filesFound: coverage.filesFound, filesParsed: coverage.filesParsed, filesSkipped: coverage.filesSkipped, files, edges, imports: coverage.imports, skipped: coverage.skipped, framework: coverage.framework, routes };
 
   return <div className="app-shell">
     <header className="topbar">

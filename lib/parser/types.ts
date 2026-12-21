@@ -41,10 +41,15 @@ export interface ParseResult {
   edges: DependencyEdge[];
   imports: ImportCoverage[];
   skipped: SkippedFile[];
+  framework: "nextjs" | "nestjs" | "react" | null;
+  routes: ParsedRoute[];
 }
 
+export interface ParsedRoute { file: string; method: string; path: string }
+
 export interface FileClassificationAdapter {
-  classify(path: string): string | null;
+  classify(path: string, source?: import("typescript").SourceFile): string | null;
+  routes?(path: string, source: import("typescript").SourceFile): ParsedRoute[];
 }
 
 export const fallbackAdapter: FileClassificationAdapter = {

@@ -5,6 +5,7 @@ import { readdir, readFile, realpath } from "node:fs/promises";
 import path from "node:path";
 import ts from "typescript";
 import { fallbackAdapter, type FileClassificationAdapter, type ImportCoverage, type ImportKind, type ParseResult, type ParsedFile, type SkippedFile } from "./types.ts";
+import { detectFramework } from "./adapters.ts";
 
 const sourceExtensions = new Set([".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs"]);
 const excludedDirectories = new Set([".git", "node_modules", ".next", "dist", "build", "coverage", ".turbo"]);
@@ -68,6 +69,9 @@ export async function parseRepository(directory: string, adapter: FileClassifica
   const absoluteFiles: string[] = [];
   const skipped: SkippedFile[] = [];
   await walk(root, root, absoluteFiles, skipped);
+  const paths = absoluteFiles.map((file) => path.relative(root, file).split(path.sep).join("/"));
+  const detected = adapter === fallbackAdapter ? detectFramework(paths) : { framework: null, adapter };
+  adapter = detected.adapter;
   const options = { ...resolveOptions(root), allowJs: true };
   const host = ts.createCompilerHost(options);
   const program = ts.createProgram(absoluteFiles, options, host);
@@ -90,7 +94,7 @@ export async function parseRepository(directory: string, adapter: FileClassifica
       continue;
     }
     const folder = path.posix.dirname(relative) === "." ? "." : path.posix.dirname(relative);
-    parsedFiles.push({ path: relative, folder, lines: content.length === 0 ? 0 : content.split(/\r?\n/).length, hash: createHash("sha256").update(content).digest("hex"), moduleKind: moduleKind(source), role: adapter.classify(relative), fanIn: 0, fanOut: 0 });
+    parsedFiles.push({ path: relative, folder, lines: content.length === 0 ? 0 : content.split(/\r?\n/).length, hash: createHash("sha256").update(content).digest("hex"), moduleKind: moduleKind(source), role: adapter.classify(relative, source), fanIn: 0, fanOut: 0 });
 
     for (const request of getImports(source)) {
       if (nodeBuiltins.has(request.specifier)) {
@@ -135,5 +139,9 @@ export async function parseRepository(directory: string, adapter: FileClassifica
   }
   parsedFiles.sort((a, b) => a.path.localeCompare(b.path));
   imports.sort((a, b) => a.importer.localeCompare(b.importer) || a.specifier.localeCompare(b.specifier));
-  return { root, filesFound: parsedFiles.length + skipped.length, filesParsed: parsedFiles.length, filesSkipped: skipped.length, files: parsedFiles, edges, imports, skipped };
+  const routes = parsedFiles.flatMap((file) => {
+    const source = program.getSourceFile(path.resolve(root, file.path));
+    return source ? adapter.routes?.(file.path, source) ?? [] : [];
+  }).sort((a, b) => a.path.localeCompare(b.path) || a.method.localeCompare(b.method));
+  return { root, filesFound: parsedFiles.length + skipped.length, filesParsed: parsedFiles.length, filesSkipped: skipped.length, files: parsedFiles, edges, imports, skipped, framework: detected.framework, routes };
 }

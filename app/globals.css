@@ -39,6 +39,12 @@ button, a { font: inherit; }
 .category-swatch { width: 7px; height: 7px; border-radius: 2px; background: #5279d9; }
 .category-swatch-1 { background: #4a9b79; }.category-swatch-2 { background: #c28a37; }.category-swatch-3 { background: #8a71be; }
 .category-count { color: var(--text); font: 10px var(--font-code); }
+.route-heading { margin-top: 20px; padding-top: 11px; border-top: 1px solid var(--line); }
+.route-empty { margin: 10px 4px; color: var(--muted); font-size: 10px; }
+.route-table { width: 100%; margin-top: 8px; border-collapse: collapse; table-layout: fixed; font: 9px var(--font-code); }
+.route-table th { padding: 5px 3px; border-bottom: 1px solid var(--line); color: var(--muted); font: 9px var(--font-ui); text-align: left; }
+.route-table td { overflow: hidden; padding: 5px 3px; border-bottom: 1px solid var(--line); text-overflow: ellipsis; white-space: nowrap; }
+.route-table td:first-child { width: 44px; color: var(--accent); }
 .analysis-form { max-width: 900px; margin: 0 auto 15px; padding: 11px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 5px; }
 .analysis-form label { display: block; margin-bottom: 7px; color: var(--muted); font-size: 10px; }
 .analysis-form-row { display: flex; gap: 7px; }
