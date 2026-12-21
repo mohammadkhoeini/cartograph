@@ -8,7 +8,11 @@ import type { ParseResult } from "@/lib/parser/types";
 import { PreviewClient } from "./preview-client";
 
 // The parser produced this checked-in snapshot; keep its schema tied to parser output.
-const previewData = previewDataJson as ParseResult;
+const parsedPreviewData = previewDataJson as ParseResult;
+const previewData: ParseResult = {
+  ...parsedPreviewData,
+  root: parsedPreviewData.root.split(/[\\/]/).filter(Boolean).at(-1) ?? "Repository",
+};
 const categoryNames: Record<string, string> = { ts: "TypeScript", tsx: "React TypeScript", js: "JavaScript", jsx: "React JavaScript" };
 const categories = [...new Set(previewData.files.map((file) => file.path.split(".").at(-1) ?? ""))]
   .sort()

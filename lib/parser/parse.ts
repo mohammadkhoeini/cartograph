@@ -46,7 +46,7 @@ function getImports(source: ts.SourceFile): Array<{ specifier: string; kind: Imp
       found.push({ specifier: node.moduleSpecifier.text, kind: "import" });
     } else if (ts.isExportDeclaration(node) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
       found.push({ specifier: node.moduleSpecifier.text, kind: "re-export" });
-    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword && node.arguments.length === 1 && ts.isStringLiteral(node.arguments[0])) {
+    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword && node.arguments.length > 0 && ts.isStringLiteral(node.arguments[0])) {
       found.push({ specifier: node.arguments[0].text, kind: "dynamic-import" });
     }
     ts.forEachChild(node, visit);
@@ -68,7 +68,7 @@ export async function parseRepository(directory: string, adapter: FileClassifica
   const absoluteFiles: string[] = [];
   const skipped: SkippedFile[] = [];
   await walk(root, root, absoluteFiles, skipped);
-  const options = resolveOptions(root);
+  const options = { ...resolveOptions(root), allowJs: true };
   const host = ts.createCompilerHost(options);
   const program = ts.createProgram(absoluteFiles, options, host);
   const parsedFiles: ParsedFile[] = [];
@@ -120,8 +120,11 @@ export async function parseRepository(directory: string, adapter: FileClassifica
   }
 
   const edgeMap = new Map<string, { from: string; to: string }>();
+  const parsedPaths = new Set(parsedFiles.map((file) => file.path));
   for (const item of imports) {
-    if (item.status === "resolved" && item.target) edgeMap.set(`${item.importer}\0${item.target}`, { from: item.importer, to: item.target });
+    if (item.status !== "resolved" || !item.target) continue;
+    if (!parsedPaths.has(item.target)) continue;
+    edgeMap.set(`${item.importer}\0${item.target}`, { from: item.importer, to: item.target });
   }
   const edges = [...edgeMap.values()];
   const byPath = new Map(parsedFiles.map((file) => [file.path, file]));
@@ -132,5 +135,5 @@ export async function parseRepository(directory: string, adapter: FileClassifica
   }
   parsedFiles.sort((a, b) => a.path.localeCompare(b.path));
   imports.sort((a, b) => a.importer.localeCompare(b.importer) || a.specifier.localeCompare(b.specifier));
-  return { root, filesFound: absoluteFiles.length + skipped.length, filesParsed: parsedFiles.length, filesSkipped: skipped.length, files: parsedFiles, edges, imports, skipped };
+  return { root, filesFound: parsedFiles.length + skipped.length, filesParsed: parsedFiles.length, filesSkipped: skipped.length, files: parsedFiles, edges, imports, skipped };
 }

@@ -134,6 +134,19 @@ export function GraphCanvas({ files, edges, selection, hoveredPath, onSelect, on
     return result;
   }, [graph.modules]);
   const moduleById = useMemo(() => new Map(graph.modules.map((foldedModule) => [foldedModule.id, foldedModule])), [graph.modules]);
+  const expandedModule = expandedId ? moduleById.get(expandedId) : undefined;
+  const effectiveExpandedOffset = Math.min(expandedOffset, Math.max(0, (expandedModule?.files.length ?? 0) - visibleFileLimit));
+
+  useEffect(() => {
+    if (selection?.type !== "file") return;
+    const owner = moduleForFile.get(selection.id);
+    if (!owner) return;
+    const frame = window.requestAnimationFrame(() => {
+      setExpandedId(owner.id);
+      setExpandedOffset(Math.min(Math.max(0, owner.files.findIndex((file) => file.path === selection.id) - 2), Math.max(0, owner.files.length - visibleFileLimit)));
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [moduleForFile, selection]);
   const displayEdges = useMemo<DisplayEdge[]>(() => {
     if (!expandedId) return graph.edges.map((edge) => ({ ...edge, fileLevel: false }));
     const collapsed = graph.edges
@@ -164,6 +177,19 @@ export function GraphCanvas({ files, edges, selection, hoveredPath, onSelect, on
   const viewHeight = canvasHeight / zoom;
   const viewX = (canvasWidth - viewWidth) / 2 + pan.x;
   const viewY = (canvasHeight - viewHeight) / 2 + pan.y;
+
+  useEffect(() => {
+    if (!expandedId) return;
+    const openedNode = nodes.find((node) => node.module.id === expandedId);
+    if (!openedNode) return;
+    const margin = 28;
+    const fitZoom = Math.min(canvasWidth / (openedNode.width + margin * 2), canvasHeight / (openedNode.height + margin * 2));
+    const frame = window.requestAnimationFrame(() => {
+      setZoom((current) => Math.min(current, fitZoom));
+      setPan({ x: openedNode.x + openedNode.width / 2 - canvasWidth / 2, y: openedNode.y + openedNode.height / 2 - canvasHeight / 2 });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [canvasHeight, canvasWidth, expandedId, nodes]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -208,11 +234,6 @@ export function GraphCanvas({ files, edges, selection, hoveredPath, onSelect, on
   };
   const selectFile = (path: string): void => {
     onSelect(selection?.type === "file" && selection.id === path ? null : { type: "file", id: path });
-    const owner = moduleForFile.get(path);
-    if (owner) {
-      setExpandedId(owner.id);
-      setExpandedOffset(Math.max(0, owner.files.findIndex((file) => file.path === path) - 2));
-    }
   };
   const toggleFullscreen = (): void => {
     if (document.fullscreenElement === canvasRef.current) void document.exitFullscreen();
@@ -280,8 +301,8 @@ export function GraphCanvas({ files, edges, selection, hoveredPath, onSelect, on
             const source = sourceModule ? nodeById.get(sourceModule.id) : undefined;
             const target = targetModule ? nodeById.get(targetModule.id) : undefined;
             if (!sourceModule || !targetModule || !source || !target) return null;
-            const sy = edge.fileLevel ? fileY(source, edge.from, expandedOffset) ?? source.y + source.height / 2 : source.y + source.height / 2;
-            const ty = edge.fileLevel ? fileY(target, edge.to, expandedOffset) ?? target.y + target.height / 2 : target.y + target.height / 2;
+            const sy = edge.fileLevel ? fileY(source, edge.from, effectiveExpandedOffset) ?? source.y + source.height / 2 : source.y + source.height / 2;
+            const ty = edge.fileLevel ? fileY(target, edge.to, effectiveExpandedOffset) ?? target.y + target.height / 2 : target.y + target.height / 2;
             const sx = source.x + source.width;
             const tx = target.x;
             const bend = Math.max(36, Math.abs(tx - sx) * 0.42);
@@ -297,7 +318,7 @@ export function GraphCanvas({ files, edges, selection, hoveredPath, onSelect, on
         <g className="map-nodes">
           {nodes.map(({ module, x, y, width, height, expanded }) => {
             const focused = selectedPaths.length === 0 || module.files.some((file) => relatedPaths.has(file.path));
-            const offset = expanded ? Math.min(expandedOffset, Math.max(0, module.files.length - visibleFileLimit)) : 0;
+            const offset = expanded ? effectiveExpandedOffset : 0;
             const visibleFiles = module.files.slice(offset, offset + visibleFileLimit);
             const hovered = hoveredPath ? module.files.some((file) => file.path === hoveredPath) : false;
             return <g key={module.id} className={`map-node${focused ? "" : " map-node-dim"}${expanded ? " map-node-expanded" : ""}${hovered ? " map-node-hovered" : ""}`}>

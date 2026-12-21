@@ -32,7 +32,8 @@ create table public.files (
   language text,
   created_at timestamptz not null default now(),
   foreign key (project_id, organization_id) references public.projects(id, organization_id) on delete cascade,
-  unique (id, organization_id)
+  unique (id, organization_id),
+  unique (id, organization_id, project_id)
 );
 
 create table public.edges (
@@ -44,8 +45,8 @@ create table public.edges (
   kind text not null,
   created_at timestamptz not null default now(),
   foreign key (project_id, organization_id) references public.projects(id, organization_id) on delete cascade,
-  foreign key (source_file_id, organization_id) references public.files(id, organization_id) on delete cascade,
-  foreign key (target_file_id, organization_id) references public.files(id, organization_id) on delete cascade
+  foreign key (source_file_id, organization_id, project_id) references public.files(id, organization_id, project_id) on delete cascade,
+  foreign key (target_file_id, organization_id, project_id) references public.files(id, organization_id, project_id) on delete cascade
 );
 
 create table public.routes (
@@ -57,7 +58,7 @@ create table public.routes (
   path text not null,
   created_at timestamptz not null default now(),
   foreign key (project_id, organization_id) references public.projects(id, organization_id) on delete cascade,
-  foreign key (file_id, organization_id) references public.files(id, organization_id) on delete cascade
+  foreign key (file_id, organization_id, project_id) references public.files(id, organization_id, project_id) on delete cascade
 );
 
 create table public.explanations (
@@ -100,10 +101,25 @@ alter table public.explanations enable row level security;
 alter table public.file_roles enable row level security;
 alter table public.insights enable row level security;
 
-create policy "organization claim owns organization" on public.organizations
-  for all to authenticated
+create policy "organization members read organization" on public.organizations
+  for select to authenticated
+  using (id = (select coalesce(auth.jwt() ->> 'org_id', auth.jwt() -> 'o' ->> 'id')));
+create policy "organization members register organization" on public.organizations
+  for insert to authenticated
+  with check (id = (select coalesce(auth.jwt() ->> 'org_id', auth.jwt() -> 'o' ->> 'id')));
+create policy "organization members update organization" on public.organizations
+  for update to authenticated
   using (id = (select coalesce(auth.jwt() ->> 'org_id', auth.jwt() -> 'o' ->> 'id')))
   with check (id = (select coalesce(auth.jwt() ->> 'org_id', auth.jwt() -> 'o' ->> 'id')));
+create policy "organization admins delete organization" on public.organizations
+  for delete to authenticated
+  using (
+    id = (select coalesce(auth.jwt() ->> 'org_id', auth.jwt() -> 'o' ->> 'id'))
+    and (
+      (select auth.jwt() ->> 'org_role') = 'org:admin'
+      or (select auth.jwt() -> 'o' ->> 'rol') = 'admin'
+    )
+  );
 
 create policy "organization claim owns projects" on public.projects
   for all to authenticated

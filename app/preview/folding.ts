@@ -16,6 +16,7 @@ export interface FoldedGraph {
 
 function parentOf(folder: string): string | null {
   if (folder === ".") return null;
+  if (!folder.includes("/")) return ".";
   const parent = folder.slice(0, folder.lastIndexOf("/"));
   return parent || ".";
 }
