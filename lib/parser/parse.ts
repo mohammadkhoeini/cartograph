@@ -49,6 +49,8 @@ function getImports(source: ts.SourceFile): Array<{ specifier: string; kind: Imp
       found.push({ specifier: node.moduleSpecifier.text, kind: "re-export" });
     } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword && node.arguments.length > 0 && ts.isStringLiteral(node.arguments[0])) {
       found.push({ specifier: node.arguments[0].text, kind: "dynamic-import" });
+    } else if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "require" && node.arguments.length > 0 && ts.isStringLiteral(node.arguments[0])) {
+      found.push({ specifier: node.arguments[0].text, kind: "require" });
     }
     ts.forEachChild(node, visit);
   };

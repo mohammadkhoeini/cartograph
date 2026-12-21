@@ -42,8 +42,8 @@ export function MapClient({ data, coverage }: { data: ParseResult; coverage: Cov
       <div className="canvas-toolbar"><span className="crumb">repository map <span>/</span> {data.files.length} files{activeCategory ? ` / ${categories.find((category) => category.extension === activeCategory)?.name}` : ""}</span><span className="crumb">{activeCategory ? `${categoryPaths?.size ?? 0} matched` : ""}</span></div>
       <div className={`coverage-banner${partial ? " coverage-partial" : ""}`} role="status">
         {importPercent === null
-          ? `${partial ? "Partial graph" : "Complete graph"} · ${filePercent === null ? "No supported source files found" : `${coverage.filesParsed}/${coverage.filesFound} files parsed (${filePercent}%)`} · no imports found${coverage.filesSkipped > 0 ? ` · ${coverage.filesSkipped} skipped` : ""}`
-          : `${partial ? "Partial graph" : "Complete graph"} · ${coverage.importsResolved}/${coverage.importsFound} imports resolved (${importPercent}%) · ${coverage.filesSkipped} files skipped`}
+          ? `${partial ? "Partial graph" : "Complete graph"} · ${filePercent === null ? "No supported source files found" : `${coverage.filesParsed}/${coverage.filesFound} files parsed (${filePercent}%)`} · no dependencies found${coverage.filesSkipped > 0 ? ` · ${coverage.filesSkipped} skipped` : ""}`
+          : `${partial ? "Partial graph" : "Complete graph"} · ${coverage.importsResolved}/${coverage.importsFound} dependencies resolved (${importPercent}%) · ${coverage.filesSkipped} files skipped`}
       </div>
       <GraphCanvas files={data.files} edges={data.edges} selection={selection} hoveredPath={hoveredPath} activePaths={categoryPaths} onSelect={setSelection} onHoverPath={setHoveredPath} />
     </section>

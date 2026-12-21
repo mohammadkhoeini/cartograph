@@ -92,9 +92,25 @@ const react: FileClassificationAdapter = {
   classify(file) { return /\.(tsx|jsx)$/.test(file) ? "Components" : "Other"; },
 };
 
-export function detectFramework(paths: string[]): { framework: "nextjs" | "nestjs" | "react" | null; adapter: FileClassificationAdapter } {
+const expressRoleByDirectory = new Map([
+  ["controller", "Controllers"], ["controllers", "Controllers"],
+  ["route", "Routes"], ["routes", "Routes"], ["router", "Routes"], ["routers", "Routes"],
+  ["middleware", "Middleware"], ["middlewares", "Middleware"],
+  ["model", "Models"], ["models", "Models"],
+  ["service", "Services"], ["services", "Services"],
+]);
+
+const express: FileClassificationAdapter = {
+  classify(file) {
+    const directories = file.split("/").slice(0, -1).map((part) => part.toLowerCase());
+    return directories.map((directory) => expressRoleByDirectory.get(directory)).find((role) => role !== undefined) ?? "Other";
+  },
+};
+
+export function detectFramework(paths: string[]): { framework: "nextjs" | "nestjs" | "express" | "react" | null; adapter: FileClassificationAdapter } {
   if (paths.some((file) => /(?:^|\/)app\/(?:.*\/)?(?:page|route)\.(?:tsx?|jsx?)$/.test(file) || /(?:^|\/)pages\/(?:.*\/)?(?:index|[^/]+)\.(?:tsx?|jsx?)$/.test(file))) return { framework: "nextjs", adapter: next };
   if (paths.some((file) => /\.(controller|service|module|entity)\.(ts|js)$/.test(file))) return { framework: "nestjs", adapter: nest };
+  if (paths.some((file) => file.split("/").slice(0, -1).some((part) => expressRoleByDirectory.has(part.toLowerCase())))) return { framework: "express", adapter: express };
   if (paths.some((file) => /\.(tsx|jsx)$/.test(file))) return { framework: "react", adapter: react };
   return { framework: null, adapter: { classify: () => "Files" } };
 }

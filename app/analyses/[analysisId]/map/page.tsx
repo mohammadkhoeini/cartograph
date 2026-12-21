@@ -16,7 +16,7 @@ interface StoredCoverage {
   filesSkipped: number;
   imports: ImportCoverage[];
   skipped: SkippedFile[];
-  framework: "nextjs" | "nestjs" | "react" | null;
+  framework: "nextjs" | "nestjs" | "express" | "react" | null;
 }
 
 function record(value: unknown): Record<string, unknown> | null {
@@ -30,7 +30,7 @@ function nonNegativeInteger(value: unknown): value is number {
 function parseImport(value: unknown): ImportCoverage | null {
   const item = record(value);
   if (!item || typeof item.importer !== "string" || typeof item.specifier !== "string") return null;
-  const kinds: ImportKind[] = ["import", "re-export", "dynamic-import"];
+  const kinds: ImportKind[] = ["import", "re-export", "dynamic-import", "require"];
   const statuses: ResolutionStatus[] = ["resolved", "outside", "excluded", "unresolved"];
   if (typeof item.kind !== "string" || !kinds.includes(item.kind as ImportKind)) return null;
   if (typeof item.status !== "string" || !statuses.includes(item.status as ResolutionStatus)) return null;
@@ -52,7 +52,7 @@ function parseCoverage(value: Json | null): StoredCoverage {
   const imports = coverage.imports.map(parseImport);
   const skipped = coverage.skipped.map(parseSkipped);
   if (imports.some((item) => item === null) || skipped.some((item) => item === null)) throw new Error("This analysis contains an invalid parser coverage record.");
-  const framework = coverage.framework === "nextjs" || coverage.framework === "nestjs" || coverage.framework === "react" ? coverage.framework : null;
+  const framework = coverage.framework === "nextjs" || coverage.framework === "nestjs" || coverage.framework === "express" || coverage.framework === "react" ? coverage.framework : null;
   return { filesFound: coverage.files_found, filesParsed: coverage.files_parsed, filesSkipped: coverage.files_skipped, imports: imports.filter((item): item is ImportCoverage => item !== null), skipped: skipped.filter((item): item is SkippedFile => item !== null), framework };
 }
 

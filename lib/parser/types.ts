@@ -1,5 +1,5 @@
 export type ModuleKind = "esm" | "commonjs" | "script";
-export type ImportKind = "import" | "re-export" | "dynamic-import";
+export type ImportKind = "import" | "re-export" | "dynamic-import" | "require";
 export type ResolutionStatus = "resolved" | "outside" | "excluded" | "unresolved";
 
 export interface ParsedFile {
@@ -41,7 +41,7 @@ export interface ParseResult {
   edges: DependencyEdge[];
   imports: ImportCoverage[];
   skipped: SkippedFile[];
-  framework: "nextjs" | "nestjs" | "react" | null;
+  framework: "nextjs" | "nestjs" | "express" | "react" | null;
   routes: ParsedRoute[];
 }
 
