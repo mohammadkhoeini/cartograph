@@ -5,11 +5,31 @@ import type { ParseResult } from "@/lib/parser/types";
 import { GraphCanvas } from "./graph-canvas";
 import { DetailPane, type Selection } from "./detail-pane";
 
-export function PreviewClient({ data, categories }: { data: ParseResult; categories: Array<{ extension: string; name: string; count: number }> }) {
+interface CoverageSummary {
+  filesFound: number;
+  filesParsed: number;
+  filesSkipped: number;
+  importsFound: number;
+  importsResolved: number;
+}
+
+function categoryName(extension: string): string {
+  const names: Record<string, string> = { ts: "TypeScript", tsx: "React TypeScript", js: "JavaScript", jsx: "React JavaScript" };
+  return names[extension] ?? extension;
+}
+
+export function MapClient({ data, coverage }: { data: ParseResult; coverage: CoverageSummary }) {
   const [selection, setSelection] = useState<Selection>(null);
   const [hoveredPath, setHoveredPath] = useState<string | null>(null);
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
+  const categories = useMemo(() => [...new Set(data.files.map((file) => file.path.split(".").at(-1) ?? ""))]
+    .sort()
+    .map((extension) => ({ extension, name: categoryName(extension), count: data.files.filter((file) => file.path.endsWith(`.${extension}`)).length })), [data.files]);
   const categoryPaths = useMemo(() => activeCategory === null ? null : new Set(data.files.filter((file) => file.path.endsWith(`.${activeCategory}`)).map((file) => file.path)), [activeCategory, data.files]);
+  const importPercent = coverage.importsFound > 0 ? Math.round(coverage.importsResolved / coverage.importsFound * 100) : null;
+  const filePercent = coverage.filesFound > 0 ? Math.round(coverage.filesParsed / coverage.filesFound * 100) : null;
+  const partial = coverage.filesFound === 0 || coverage.filesSkipped > 0 || (importPercent !== null && importPercent < 100);
+
   return <>
     <aside className="sidebar preview-sidebar" aria-label="File categories">
       <h1 className="side-heading">FILE CATEGORIES</h1>
@@ -24,6 +44,11 @@ export function PreviewClient({ data, categories }: { data: ParseResult; categor
     </aside>
     <section className="canvas preview-canvas" aria-label="Repository map canvas">
       <div className="canvas-toolbar"><span className="crumb">repository map <span>/</span> {data.files.length} files{activeCategory ? ` / ${categories.find((category) => category.extension === activeCategory)?.name}` : ""}</span><span className="crumb">{activeCategory ? `${categoryPaths?.size ?? 0} matched` : ""}</span></div>
+      <div className={`coverage-banner${partial ? " coverage-partial" : ""}`} role="status">
+        {importPercent === null
+          ? `${partial ? "Partial graph" : "Complete graph"} · ${filePercent === null ? "No supported source files found" : `${coverage.filesParsed}/${coverage.filesFound} files parsed (${filePercent}%)`} · no imports found${coverage.filesSkipped > 0 ? ` · ${coverage.filesSkipped} skipped` : ""}`
+          : `${partial ? "Partial graph" : "Complete graph"} · ${coverage.importsResolved}/${coverage.importsFound} imports resolved (${importPercent}%) · ${coverage.filesSkipped} files skipped`}
+      </div>
       <GraphCanvas files={data.files} edges={data.edges} selection={selection} hoveredPath={hoveredPath} activePaths={categoryPaths} onSelect={setSelection} onHoverPath={setHoveredPath} />
     </section>
     <DetailPane data={data} selection={selection} hoveredPath={hoveredPath} onSelect={setSelection} onHoverPath={setHoveredPath} />

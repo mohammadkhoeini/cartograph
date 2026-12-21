@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { ThemeControl } from "./theme-control";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { AnalysisForm } from "./analysis-form";
+import { LiveAnalysisTable, type AnalysisListItem } from "./live-analysis-table";
 
 export const instant = false;
 
@@ -20,10 +22,14 @@ export default async function Home() {
 
   const { data: analyses, error: analysesError } = await supabase
     .from("analyses")
-    .select("id, status, created_at, started_at, completed_at, project_id, projects!inner(name, repository_url)")
+    .select("id, status, stage, stage_message, created_at, started_at, projects!inner(name, repository_url)")
     .order("created_at", { ascending: false })
     .limit(50);
   if (analysesError) throw new Error(`Could not load analyses: ${analysesError.message}`);
+  const rows: AnalysisListItem[] = analyses.map((analysis) => {
+    const project = Array.isArray(analysis.projects) ? analysis.projects[0] : analysis.projects;
+    return { id: analysis.id, status: analysis.status, stage: analysis.stage, stage_message: analysis.stage_message, created_at: analysis.created_at, started_at: analysis.started_at, projectName: project?.name ?? "Unknown project", repositoryUrl: project?.repository_url ?? "" };
+  });
 
   return (
     <div className="app-shell">
@@ -49,15 +55,11 @@ export default async function Home() {
           <div className="canvas-toolbar"><span className="crumb">workspace <span>/</span> analyses</span></div>
           <section className="analysis-list" aria-label="Organization analyses">
             <header className="analysis-heading"><h1>Analyses</h1><span>{analyses.length} recent</span></header>
+            <AnalysisForm />
             {analyses.length === 0 ? (
               <div className="analysis-empty"><span className="empty-glyph" aria-hidden="true">⌘</span><h2>No analyses yet</h2><p>Analyses started by your team will appear here.</p></div>
             ) : (
-              <div className="analysis-table-wrap"><table className="analysis-table"><thead><tr><th>REPOSITORY</th><th>STATE</th><th>STARTED</th></tr></thead><tbody>
-                {analyses.map((analysis) => {
-                  const project = Array.isArray(analysis.projects) ? analysis.projects[0] : analysis.projects;
-                  return <tr key={analysis.id}><td><span className="project-name">{project?.name ?? "Unknown project"}</span><span className="repo-url">{project?.repository_url}</span></td><td><span className={`analysis-status status-${analysis.status}`}>{analysis.status}</span></td><td className="analysis-time">{new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" }).format(new Date(analysis.started_at ?? analysis.created_at))}</td></tr>;
-                })}
-              </tbody></table></div>
+              <LiveAnalysisTable analyses={rows} />
             )}
           </section>
           <div className="canvas-coordinate">TEAM ANALYSES</div>
