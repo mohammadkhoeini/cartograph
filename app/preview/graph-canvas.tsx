@@ -9,6 +9,7 @@ interface GraphCanvasProps {
   edges: DependencyEdge[];
   selection: { type: "file" | "folder"; id: string } | null;
   hoveredPath: string | null;
+  activePaths: Set<string> | null;
   onSelect: (selection: { type: "file" | "folder"; id: string } | null) => void;
   onHoverPath: (path: string | null) => void;
 }
@@ -87,7 +88,7 @@ function shortLabel(label: string, maxCharacters: number): string {
   return `${label.slice(0, Math.max(1, maxCharacters - 1))}…`;
 }
 
-export function GraphCanvas({ files, edges, selection, hoveredPath, onSelect, onHoverPath }: GraphCanvasProps) {
+export function GraphCanvas({ files, edges, selection, hoveredPath, activePaths, onSelect, onHoverPath }: GraphCanvasProps) {
   const canvasRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const panStart = useRef<{ pointerX: number; pointerY: number; x: number; y: number } | null>(null);
@@ -310,14 +311,17 @@ export function GraphCanvas({ files, edges, selection, hoveredPath, onSelect, on
             const fromSelected = edge.fileLevel ? selectedPaths.includes(edge.from) : sourceModule.id === selectedModuleOwner;
             const toSelected = edge.fileLevel ? selectedPaths.includes(edge.to) : targetModule.id === selectedModuleOwner;
             const related = selectedPaths.length === 0 || fromSelected || toSelected;
+            const sourceMatches = edge.fileLevel ? activePaths?.has(edge.from) : sourceModule?.files.some((file) => activePaths?.has(file.path));
+            const targetMatches = edge.fileLevel ? activePaths?.has(edge.to) : targetModule?.files.some((file) => activePaths?.has(file.path));
+            const inCategory = activePaths === null || Boolean(sourceMatches && targetMatches);
             const direction = selectedPaths.length === 0 || fromSelected === toSelected ? "" : fromSelected ? " map-edge-outgoing" : " map-edge-incoming";
             const arrow = fromSelected && !toSelected ? "map-arrow-outgoing" : toSelected && !fromSelected ? "map-arrow-incoming" : "map-arrow";
-            return <path key={`${edge.fileLevel ? "file" : "module"}\0${edge.from}\0${edge.to}`} className={`${related ? "map-edge" : "map-edge map-edge-dim"}${direction}`} d={`M ${sx} ${sy} C ${sx + bend} ${sy}, ${tx - bend} ${ty}, ${tx} ${ty}`} markerEnd={`url(#${arrow})`} />;
+            return <path key={`${edge.fileLevel ? "file" : "module"}\0${edge.from}\0${edge.to}`} className={`${related && inCategory ? "map-edge" : "map-edge map-edge-dim"}${direction}`} d={`M ${sx} ${sy} C ${sx + bend} ${sy}, ${tx - bend} ${ty}, ${tx} ${ty}`} markerEnd={`url(#${arrow})`} />;
           })}
         </g>
         <g className="map-nodes">
           {nodes.map(({ module, x, y, width, height, expanded }) => {
-            const focused = selectedPaths.length === 0 || module.files.some((file) => relatedPaths.has(file.path));
+            const focused = (selectedPaths.length === 0 || module.files.some((file) => relatedPaths.has(file.path))) && (activePaths === null || module.files.some((file) => activePaths.has(file.path)));
             const offset = expanded ? effectiveExpandedOffset : 0;
             const visibleFiles = module.files.slice(offset, offset + visibleFileLimit);
             const hovered = hoveredPath ? module.files.some((file) => file.path === hoveredPath) : false;
@@ -326,7 +330,7 @@ export function GraphCanvas({ files, edges, selection, hoveredPath, onSelect, on
               <g className="map-node-header" role="button" tabIndex={0} aria-label={`${expanded ? "Close" : "Open"} ${module.label}, ${module.files.length} files`} onPointerEnter={() => onHoverPath(module.files[0]?.path ?? null)} onPointerLeave={() => onHoverPath(null)} onClick={() => { toggleModule(module.id); selectModule(module.id); }} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); toggleModule(module.id); selectModule(module.id); } }}>
                 <rect className="map-header-hit" x={x + 1} y={y + 1} width={width - 2} height={expanded ? headerHeight - 1 : height - 2} rx="3" />
                 <text className="map-title" x={x + 12} y={y + 20}><title>{module.label}</title>{shortLabel(module.label, Math.floor((width - 115) / 7.2))}</text>
-                <text className="map-count" x={x + 12} y={y + 37}>{module.files.length} files</text>
+                <text className="map-count" x={x + 12} y={y + 37}>{activePaths === null ? `${module.files.length} files` : `${module.files.filter((file) => activePaths.has(file.path)).length} / ${module.files.length} matched`}</text>
                 <text className="map-degree" x={x + width - 12} y={y + 20} textAnchor="end">in {module.fanIn} / out {module.fanOut}</text>
                 {!expanded && <text className="map-dependent-count" x={x + width - 12} y={y + height - 10} textAnchor="end">{module.fanIn} dependents</text>}
               </g>
