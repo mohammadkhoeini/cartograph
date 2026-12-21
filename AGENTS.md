@@ -111,6 +111,7 @@ Breaking one of these is worse than not finishing.
 - **Never invent something to fill a gap.** Skipped file? Say so and count it.
   Route not fully recoverable? Show none. Absent beats approximate.
 - **Don't install a package without asking.** Name it, say what for, wait.
+- \*\*Before making a meaningful implementation choice that changes the requested stack, approach, or scope, ask me first. Give your recommendation and a brief reason. Don’t silently work around a choice by picking another approach.
 - **Don't build ahead of the current phase.** No scaffolding for what's coming.
 - **Don't grade the code.** No scores, ratings, severity or "issues found". This
   explains a codebase, it doesn't review one.
