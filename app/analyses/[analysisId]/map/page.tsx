@@ -7,6 +7,7 @@ import type { DependencyEdge, ImportCoverage, ImportKind, ModuleKind, ParseResul
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/database.types";
 import { MapClient } from "@/app/map/map-client";
+import { isTracingConfigured } from "@/lib/ai/client";
 
 export const instant = false;
 
@@ -116,6 +117,6 @@ export default async function AnalysisMapPage({ params }: PageProps<"/analyses/[
       <Link className="wordmark" href="/" aria-label="Cartograph home"><span className="brand-mark" aria-hidden="true"><i /><i /><i /></span>Cartograph</Link>
       <div className="topbar-actions"><span className="active-organization">{session.orgSlug}</span><OrganizationSwitcher hidePersonal={true} afterSelectOrganizationUrl="/" afterCreateOrganizationUrl="/" /><ThemeControl /><UserButton /></div>
     </header>
-    <main className="workspace preview-workspace"><MapClient data={data} coverage={{ filesFound: coverage.filesFound, filesParsed: coverage.filesParsed, filesSkipped: coverage.filesSkipped, importsFound: coverage.imports.length, importsResolved: coverage.imports.filter((item) => item.status === "resolved").length }} /></main>
+    <main className="workspace preview-workspace"><MapClient analysisId={analysis.id} tracingConfigured={isTracingConfigured()} data={data} coverage={{ filesFound: coverage.filesFound, filesParsed: coverage.filesParsed, filesSkipped: coverage.filesSkipped, importsFound: coverage.imports.length, importsResolved: coverage.imports.filter((item) => item.status === "resolved").length }} /></main>
   </div>;
 }
