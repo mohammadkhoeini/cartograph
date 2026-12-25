@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { traceable } from "langsmith/traceable";
 import type { Database } from "@/lib/supabase/database.types";
 import { createAiClient, explanationModel } from "./client";
+import { currentExplanationPrompt, currentPromptVersion } from "./explanation-prompts";
 
 type Client = SupabaseClient<Database>;
 type Scope = "file" | "folder";
@@ -16,6 +17,7 @@ export interface ExplanationContext {
   stale: boolean;
   staleReason: string | null;
   fileId: string | null;
+  shownPaths: string[];
 }
 
 export interface ExplanationPayload {
@@ -45,10 +47,18 @@ function cleanExplanation(value: string): string {
 export async function explainWithCache(client: Client, context: ExplanationContext, loadPayload: () => Promise<ExplanationPayload>): Promise<ExplanationResult> {
   const cacheKey = `explain:${explanationModel}:${digest(JSON.stringify({ scope: context.scope, path: context.path, basis: context.cacheBasis }))}`;
   const operation = traceable(async (input: ExplanationContext & { cacheKey: string }): Promise<ExplanationResult> => {
-    const { data: cached, error: cacheError } = await client.from("explanations").select("content").eq("cache_key", input.cacheKey).maybeSingle();
+    const { data: cached, error: cacheError } = await client.from("explanations").select("content, shown_paths, shown_evidence").eq("cache_key", input.cacheKey).maybeSingle();
     if (cacheError) throw new Error(`Could not read explanation cache: ${cacheError.message}`);
     if (input.stale) return { content: null, stale: true, staleReason: input.staleReason, role: null, cached: Boolean(cached) };
-    if (cached) return { content: cached.content, stale: false, staleReason: null, role: null, cached: true };
+    if (cached) {
+      if (!Array.isArray(cached.shown_paths) || cached.shown_evidence === null) {
+        const loaded = await loadPayload();
+        if (loaded.stale) return { content: null, stale: true, staleReason: loaded.staleReason, role: null, cached: true };
+        const { error: evidenceError } = await client.from("explanations").update({ shown_paths: input.shownPaths, shown_evidence: loaded.payload, prompt_version: currentPromptVersion }).eq("cache_key", input.cacheKey);
+        if (evidenceError) throw new Error(`Could not record explanation evidence: ${evidenceError.message}`);
+      }
+      return { content: cached.content, stale: false, staleReason: null, role: null, cached: true };
+    }
     const loaded = await loadPayload();
     if (loaded.stale) return { content: null, stale: true, staleReason: loaded.staleReason, role: null, cached: false };
 
@@ -57,7 +67,7 @@ export async function explainWithCache(client: Client, context: ExplanationConte
       model: explanationModel,
       temperature: 0.2,
       messages: [
-        { role: "system", content: "Explain only the repository evidence provided. Do not infer dependencies or mention files outside the supplied paths. Write a concise paragraph about the selected file in the context of every listed direct neighbour, or about the selected folder and its incoming dependencies. Use only inline code, bullets, and bold for formatting. Do not use headings." },
+        { role: "system", content: currentExplanationPrompt },
         { role: "user", content: loaded.payload },
       ],
     });
@@ -70,6 +80,9 @@ export async function explainWithCache(client: Client, context: ExplanationConte
       cache_key: input.cacheKey,
       scope: input.scope,
       scope_path: input.path,
+      shown_paths: input.shownPaths,
+      shown_evidence: loaded.payload,
+      prompt_version: currentPromptVersion,
     }, { onConflict: "organization_id,cache_key" });
     if (saveError) throw new Error(`Could not store explanation: ${saveError.message}`);
     return { content, stale: false, staleReason: null, role: null, cached: false };

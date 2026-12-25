@@ -120,6 +120,7 @@ export async function explainSelection(analysisId: string, selection: ExplainSel
       stale: isStale,
       staleReason,
       fileId: selection.type === "file" ? selectedFiles[0]?.id ?? null : null,
+      shownPaths: contextFiles.map((file) => file.path),
     };
     const explanation = await explainWithCache(supabase, context, loadPayload);
     let role: string | null = null;

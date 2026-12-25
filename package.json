@@ -7,6 +7,10 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "eval:paths": "node --experimental-strip-types scripts/eval-paths.mts",
+    "eval:roles": "node --experimental-strip-types --conditions=react-server scripts/eval-roles.mts",
+    "eval:prompts": "node --experimental-strip-types --conditions=react-server scripts/eval-prompts.mts",
+    "db:push": "node --experimental-strip-types scripts/push-migrations.mts",
     "parse": "node --experimental-strip-types lib/parser/cli.mts",
     "map-counts": "node --experimental-strip-types lib/preview/map-counts.mts"
   },
