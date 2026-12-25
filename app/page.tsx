@@ -49,6 +49,7 @@ export default async function Home() {
         <aside className="sidebar">
           <div className="side-heading">WORKSPACE</div>
           <div className="nav-item nav-active"><span className="nav-glyph">⌘</span> Analyses</div>
+          <Link className="nav-item" href="/evals"><span className="nav-glyph">∑</span> Evals</Link>
           <div className="side-foot"><span className="status-dot" /> {analyses.length} analyses</div>
         </aside>
         <section className="canvas" aria-label="Repository map workspace">

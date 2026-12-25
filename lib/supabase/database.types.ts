@@ -22,8 +22,9 @@ export type Database = {
       files: Table<{ project_id: string; analysis_id: string | null; path: string; language: string | null; folder: string; lines: number; content_hash: string | null; module_kind: string; role: string | null; fan_in: number; fan_out: number }>;
       edges: Table<{ project_id: string; analysis_id: string | null; source_file_id: string; target_file_id: string; kind: string }>;
       routes: Table<{ project_id: string; file_id: string; method: string; path: string }>;
-      explanations: Table<{ file_id: string; content: string; cache_key: string }>;
-      file_roles: Table<{ file_id: string; role: string }>;
+      explanations: Table<{ file_id: string | null; content: string; cache_key: string; scope: "file" | "folder"; scope_path: string; shown_paths: Json | null; shown_evidence: string | null; prompt_version: string }>;
+      file_roles: Table<{ file_id: string; role: string; content_hash: string; model: string; cache_key: string | null }>;
+      evaluation_cache: Table<{ cache_key: string; result: Json }>;
       insights: Table<{ project_id: string; content: string }>;
       analysis_channels: {
         Row: { analysis_id: string; topic: string };
